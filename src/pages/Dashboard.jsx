@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   collection,
   onSnapshot,
@@ -27,12 +27,39 @@ export default function Dashboard() {
   const [editingShow, setEditingShow] = useState(null);
 
   const [showToDelete, setShowToDelete] = useState(null);
-  const [toastMessage, setToastMessage] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
-  const triggerToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(""), 3000);
-  };
+  const triggerToast = useCallback((message, type = "info") => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast({ message, type });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showToDelete || isDeleting) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setShowToDelete(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showToDelete, isDeleting]);
 
   useEffect(() => {
     if (!user) return;
@@ -44,6 +71,7 @@ export default function Dashboard() {
         const list = snapshot.docs.map((docItem) => ({
           id: docItem.id,
           ...docItem.data(),
+          _pending: docItem.metadata.hasPendingWrites,
         }));
         setShows(list);
         setLoadingData(false);
@@ -61,50 +89,83 @@ export default function Dashboard() {
     if (!user) return;
     const showsRef = collection(db, "users", user.uid, "shows");
 
-    if (editingShow) {
-      const docRef = doc(db, "users", user.uid, "shows", editingShow.id);
-      await updateDoc(docRef, {
-        ...formData,
-        updatedAt: serverTimestamp(),
-      });
-      triggerToast(`"${formData.title}" diperbarui.`);
-    } else {
-      await addDoc(showsRef, {
-        ...formData,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      triggerToast(`"${formData.title}" ditambahkan.`);
+    try {
+      if (editingShow) {
+        const docRef = doc(db, "users", user.uid, "shows", editingShow.id);
+        await updateDoc(docRef, {
+          ...formData,
+          updatedAt: serverTimestamp(),
+        });
+        triggerToast(`"${formData.title}" diperbarui.`);
+      } else {
+        await addDoc(showsRef, {
+          ...formData,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        triggerToast(`"${formData.title}" ditambahkan.`);
+      }
+    } catch (error) {
+      console.error("Gagal menyimpan data Firestore:", error);
+      triggerToast(`Gagal menyimpan "${formData.title}". Coba lagi.`, "error");
+      throw error;
     }
   };
 
   const handleUpdateEpisode = async (show, newEpisode) => {
     if (!user || newEpisode < 0) return;
+    const currentEp = Number(show.currentEpisode) || 0;
     const totalEp = Number(show.totalEpisodes) || 0;
     let newStatus = show.status;
+    let feedback = "";
 
     if (totalEp > 0 && newEpisode >= totalEp) {
       newStatus = "completed";
-      triggerToast(`Selesai menonton "${show.title}".`);
+      if (show.status !== "completed") {
+        feedback = `Selesai menonton "${show.title}".`;
+      }
+    } else if (show.status === "completed" && totalEp > 0 && newEpisode < totalEp) {
+      newStatus = "watching";
+      feedback = `"${show.title}" kembali ke Ditonton.`;
     } else if (newEpisode > 0 && show.status === "plan") {
       newStatus = "watching";
     }
 
-    const docRef = doc(db, "users", user.uid, "shows", show.id);
-    await updateDoc(docRef, {
+    const updates = {
       currentEpisode: newEpisode,
       status: newStatus,
       updatedAt: serverTimestamp(),
-    });
+    };
+
+    if (newEpisode !== currentEp && show.lastTimestamp) {
+      updates.lastTimestamp = "";
+    }
+
+    try {
+      const docRef = doc(db, "users", user.uid, "shows", show.id);
+      await updateDoc(docRef, updates);
+      if (feedback) triggerToast(feedback);
+    } catch (error) {
+      console.error("Gagal memperbarui episode:", error);
+      triggerToast(`Gagal memperbarui episode "${show.title}".`, "error");
+    }
   };
 
   const confirmDeleteShow = async () => {
-    if (!user || !showToDelete) return;
+    if (!user || !showToDelete || isDeleting) return;
     const title = showToDelete.title;
-    const docRef = doc(db, "users", user.uid, "shows", showToDelete.id);
-    await deleteDoc(docRef);
-    setShowToDelete(null);
-    triggerToast(`"${title}" dihapus dari arsip.`);
+    setIsDeleting(true);
+    try {
+      const docRef = doc(db, "users", user.uid, "shows", showToDelete.id);
+      await deleteDoc(docRef);
+      setShowToDelete(null);
+      triggerToast(`"${title}" dihapus dari arsip.`);
+    } catch (error) {
+      console.error("Gagal menghapus data:", error);
+      triggerToast(`Gagal menghapus "${title}". Coba lagi.`, "error");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const counts = useMemo(() => {
@@ -136,7 +197,12 @@ export default function Dashboard() {
         return (Number(b.currentEpisode) || 0) - (Number(a.currentEpisode) || 0);
       }
       // Default: 'updated' (Terakhir Diupdate)
-      return (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0);
+      const getSortTime = (item) => {
+        if (item.updatedAt?.seconds) return item.updatedAt.seconds;
+        if (item._pending) return Number.MAX_SAFE_INTEGER;
+        return item.createdAt?.seconds || 0;
+      };
+      return getSortTime(b) - getSortTime(a);
     });
   }, [shows, activeTab, searchQuery, sortBy]);
 
@@ -249,7 +315,7 @@ export default function Dashboard() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4">
               {filteredShows.map((show) => (
                 <ShowCard
                   key={show.id}
@@ -279,7 +345,14 @@ export default function Dashboard() {
 
       {/* Modal Konfirmasi Hapus */}
       {showToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isDeleting) {
+              setShowToDelete(null);
+            }
+          }}
+        >
           <div className="bg-[#111111] border border-zinc-800 rounded-md max-w-sm w-full p-5 shadow-2xl">
             <p className="font-mono text-[10px] uppercase tracking-widest text-red-500 mb-1">
               // Confirm Deletion
@@ -291,15 +364,18 @@ export default function Dashboard() {
             <div className="flex gap-2.5 mt-5">
               <button
                 onClick={() => setShowToDelete(null)}
-                className="flex-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-mono text-xs py-2 rounded uppercase cursor-pointer"
+                disabled={isDeleting}
+                className="flex-1 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-mono text-xs py-2 rounded uppercase cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 onClick={confirmDeleteShow}
-                className="flex-1 bg-red-600 hover:bg-red-500 text-white font-mono text-xs font-semibold py-2 rounded uppercase cursor-pointer"
+                disabled={isDeleting}
+                className="flex-1 bg-red-600 hover:bg-red-500 text-white font-mono text-xs font-semibold py-2 rounded uppercase cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
-                Hapus
+                {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Hapus</span>
               </button>
             </div>
           </div>
@@ -307,11 +383,21 @@ export default function Dashboard() {
       )}
 
       {/* Toast Notification */}
-      {toastMessage && (
+      {toast && (
         <div className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto z-50 flex justify-center md:justify-end pointer-events-none">
-          <div className="bg-zinc-100 text-black px-4 py-2.5 rounded shadow-2xl flex items-center gap-2.5 font-mono text-xs font-medium">
-            <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-            <span>{toastMessage}</span>
+          <div
+            className={`px-4 py-2.5 rounded shadow-2xl flex items-center gap-2.5 font-mono text-xs font-medium ${
+              toast.type === "error"
+                ? "bg-red-950 border border-red-700 text-red-100"
+                : "bg-zinc-100 text-black"
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                toast.type === "error" ? "bg-red-500" : "bg-orange-500"
+              }`}
+            />
+            <span>{toast.message}</span>
           </div>
         </div>
       )}

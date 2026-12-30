@@ -28,8 +28,9 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{ user, login, register, logout, loading }}>
       {loading ? (
-        <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-          Memuat Kyatch...
+        <div className="min-h-screen bg-[#0a0a0a] text-zinc-400 font-mono text-xs uppercase tracking-widest flex items-center justify-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+          <span>Memuat Kyatch...</span>
         </div>
       ) : (
         children

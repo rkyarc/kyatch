@@ -14,11 +14,29 @@ const INITIAL_FORM = {
   year: "",
 };
 
+function normalizeStreamingUrl(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return null;
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (!parsed.hostname.includes(".") && parsed.hostname !== "localhost") return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 export default function ShowModal({ isOpen, onClose, onSave, editingShow }) {
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [posterResults, setPosterResults] = useState([]);
   const [isSearchingPoster, setIsSearchingPoster] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     if (editingShow) {
@@ -37,7 +55,19 @@ export default function ShowModal({ isOpen, onClose, onSave, editingShow }) {
       setFormData(INITIAL_FORM);
     }
     setPosterResults([]);
+    setFormError("");
   }, [editingShow, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || isSaving) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSaving, onClose]);
 
   if (!isOpen) return null;
 
@@ -64,6 +94,14 @@ export default function ShowModal({ isOpen, onClose, onSave, editingShow }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormError("");
+
+    const cleanLink = normalizeStreamingUrl(formData.episodeLink);
+    if (cleanLink === null) {
+      setFormError("Tautan streaming tidak valid. Gunakan URL http:// atau https:// yang benar.");
+      return;
+    }
+
     setIsSaving(true);
     try {
       const currentEp = Number(formData.currentEpisode) || 0;
@@ -73,11 +111,13 @@ export default function ShowModal({ isOpen, onClose, onSave, editingShow }) {
       let finalStatus = formData.status;
       if (totalEp > 0 && currentEp >= totalEp) {
         finalStatus = "completed";
-      }
-
-      let cleanLink = formData.episodeLink.trim();
-      if (cleanLink && !/^https?:\/\//i.test(cleanLink)) {
-        cleanLink = `https://${cleanLink}`;
+      } else if (
+        editingShow?.status === "completed" &&
+        finalStatus === "completed" &&
+        totalEp > 0 &&
+        currentEp < totalEp
+      ) {
+        finalStatus = "watching";
       }
 
       await onSave({
@@ -90,13 +130,22 @@ export default function ShowModal({ isOpen, onClose, onSave, editingShow }) {
         status: finalStatus,
       });
       onClose();
+    } catch {
+      setFormError("Gagal menyimpan ke database. Periksa koneksi lalu coba lagi.");
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !isSaving) {
+          onClose();
+        }
+      }}
+    >
       <div className="bg-[#111111] border border-zinc-800 w-full max-w-lg rounded-t-xl sm:rounded-md max-h-[92vh] overflow-y-auto shadow-2xl">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-[#111111]/95 backdrop-blur-md border-b border-zinc-800 px-5 py-4 flex items-center justify-between">
@@ -117,6 +166,12 @@ export default function ShowModal({ isOpen, onClose, onSave, editingShow }) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {formError && (
+            <div className="p-3 bg-red-950/30 border-l-2 border-red-500 text-red-300 text-xs font-mono">
+              {formError}
+            </div>
+          )}
+
           {/* Judul & Cari Poster */}
           <div>
             <label className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1.5">
