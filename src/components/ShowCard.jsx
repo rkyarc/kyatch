@@ -35,7 +35,7 @@ export default function ShowCard({ show, onUpdateEpisode, onEdit, onDelete }) {
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-zinc-950 text-zinc-600 font-mono text-[10px] uppercase tracking-widest p-3 text-center">
+          <div className="w-full h-full flex items-center justify-center bg-zinc-950 text-zinc-500 font-mono text-[10px] uppercase tracking-widest p-3 text-center">
             No Poster
           </div>
         )}
@@ -96,7 +96,7 @@ export default function ShowCard({ show, onUpdateEpisode, onEdit, onDelete }) {
         <div>
           {/* Baris Tahun, Timestamp & Aksi Mobile */}
           <div className="flex items-center justify-between gap-2 mb-1">
-            <div className="flex items-center gap-2 min-w-0 font-mono text-[10px] text-zinc-500">
+            <div className="flex items-center gap-2 min-w-0 font-mono text-[10px] text-zinc-400">
               <span className="shrink-0">{show.year || "—"}</span>
               {show.lastTimestamp && (
                 <span className="text-orange-400 bg-orange-500/10 px-1.5 py-0.5 rounded truncate">
@@ -146,9 +146,9 @@ export default function ShowCard({ show, onUpdateEpisode, onEdit, onDelete }) {
               S{seasonNum}
             </span>
             <div className="font-mono text-xs">
-              <span className="text-zinc-500">EP </span>
+              <span className="text-zinc-400">EP </span>
               <span className="font-bold text-white text-sm">{epFormatted}</span>
-              <span className="text-zinc-500">/{totalFormatted}</span>
+              <span className="text-zinc-400">/{totalFormatted}</span>
             </div>
           </div>
         </div>
@@ -196,7 +196,7 @@ export default function ShowCard({ show, onUpdateEpisode, onEdit, onDelete }) {
               <ArrowUpRight className="w-3 h-3 stroke-[2.5]" />
             </a>
           ) : (
-            <span className="font-mono text-[10px] text-zinc-600 uppercase whitespace-nowrap">
+            <span className="font-mono text-[10px] text-zinc-500 uppercase whitespace-nowrap">
               NO LINK
             </span>
           )}

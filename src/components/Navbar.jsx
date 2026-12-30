@@ -14,7 +14,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
   return (
     <>
       {/* ================= SIDEBAR DESKTOP (Layar >= 768px) ================= */}
-      <aside className="hidden md:flex flex-col w-60 bg-[#0a0a0a] border-r border-zinc-900 h-screen sticky top-0 p-6 select-none">
+      <aside className="hidden md:flex flex-col w-60 bg-[#0a0a0a] border-r border-zinc-800/80 h-screen sticky top-0 p-6 select-none">
         {/* Brand Identity */}
         <div className="mb-8">
           <div className="flex items-center gap-2">
@@ -23,7 +23,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
               KYATCH
             </h1>
           </div>
-          <p className="font-mono text-[10px] text-zinc-500 mt-1 tracking-wider uppercase">
+          <p className="font-mono text-[10px] text-zinc-400 mt-1 tracking-wider uppercase">
             Watch Log & Index
           </p>
         </div>
@@ -39,7 +39,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
 
         {/* Navigasi Indeks */}
         <div className="flex-1">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-600 mb-3">
+          <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 mb-3">
             // Kategori
           </p>
           <div className="space-y-1">
@@ -52,13 +52,13 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
                   className={`w-full flex items-center justify-between py-2 px-2.5 rounded-md text-xs transition cursor-pointer ${
                     isActive
                       ? "bg-zinc-900 text-white font-semibold"
-                      : "text-zinc-500 hover:text-zinc-200 hover:bg-zinc-900/40"
+                      : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900/50"
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <span
                       className={`font-mono text-[10px] ${
-                        isActive ? "text-orange-500" : "text-zinc-600"
+                        isActive ? "text-orange-500" : "text-zinc-500"
                       }`}
                     >
                       {item.code}
@@ -67,7 +67,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
                   </div>
                   <span
                     className={`font-mono text-[11px] ${
-                      isActive ? "text-zinc-100" : "text-zinc-600"
+                      isActive ? "text-zinc-100" : "text-zinc-500"
                     }`}
                   >
                     {counts[item.id] || 0}
@@ -79,15 +79,17 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
         </div>
 
         {/* Footer Akun */}
-        <div className="pt-4 border-t border-zinc-900 flex items-center justify-between gap-2">
+        <div className="pt-4 border-t border-zinc-800/80 flex items-center justify-between gap-2">
           <div className="truncate">
-            <p className="font-mono text-[9px] uppercase tracking-wider text-zinc-600">Arsip Milik</p>
-            <p className="text-xs text-zinc-400 truncate mt-0.5">{user?.email}</p>
+            <p className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">Arsip Milik</p>
+            <p className="text-xs text-zinc-300 truncate mt-0.5">{user?.email}</p>
           </div>
           <button
+            type="button"
             onClick={logout}
             title="Keluar"
-            className="p-1.5 text-zinc-500 hover:text-white rounded-md hover:bg-zinc-900 transition cursor-pointer"
+            aria-label="Keluar"
+            className="p-1.5 text-zinc-400 hover:text-white rounded-md hover:bg-zinc-900 transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -95,7 +97,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
       </aside>
 
       {/* ================= BOTTOM BAR MOBILE (Layar < 768px) ================= */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0a0a0a]/95 backdrop-blur-md border-t border-zinc-900 px-3 py-1.5">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0a0a0a]/95 backdrop-blur-md border-t border-zinc-800/80 px-3 py-1.5">
         <div className="grid grid-cols-5 items-center max-w-md mx-auto">
           {NAV_ITEMS.slice(0, 2).map((item) => {
             const Icon = item.icon;
@@ -105,7 +107,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
                 className={`flex flex-col items-center justify-center py-1.5 transition ${
-                  isActive ? "text-white" : "text-zinc-500"
+                  isActive ? "text-white" : "text-zinc-400"
                 }`}
               >
                 <Icon className={`w-4 h-4 mb-1 ${isActive ? "text-orange-500" : ""}`} />
@@ -117,9 +119,11 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
           {/* Tombol Tambah Tengah (Putih Kontras Tanpa Glow Ungu) */}
           <div className="flex justify-center">
             <button
+              type="button"
               onClick={onOpenAddModal}
               className="w-11 h-9 bg-zinc-100 active:scale-95 text-black rounded-md flex items-center justify-center transition"
               title="Tambah Tontonan"
+              aria-label="Tambah tontonan"
             >
               <Plus className="w-5 h-5 stroke-[2.5]" />
             </button>
@@ -133,7 +137,7 @@ export default function Navbar({ activeTab, setActiveTab, onOpenAddModal, counts
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
                 className={`flex flex-col items-center justify-center py-1.5 transition ${
-                  isActive ? "text-white" : "text-zinc-500"
+                  isActive ? "text-white" : "text-zinc-400"
                 }`}
               >
                 <Icon className={`w-4 h-4 mb-1 ${isActive ? "text-orange-500" : ""}`} />

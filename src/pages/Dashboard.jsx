@@ -13,7 +13,7 @@ import { useAuth } from "../context/AuthContext";
 import Navbar from "../components/Navbar";
 import ShowModal from "../components/ShowModal";
 import ShowCard from "../components/ShowCard";
-import { LogOut, Search, Plus, Loader2, ArrowUpDown } from "lucide-react";
+import { LogOut, Search, Plus, Loader2, ArrowUpDown, X } from "lucide-react";
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
@@ -206,6 +206,8 @@ export default function Dashboard() {
     });
   }, [shows, activeTab, searchQuery, sortBy]);
 
+  const isSearching = searchQuery.trim().length > 0;
+
   const TAB_META = {
     watching: { code: "01 // ONGOING", title: "Sedang Ditonton" },
     plan: { code: "02 // QUEUE", title: "Daftar Tunggu (Watchlist)" },
@@ -227,15 +229,17 @@ export default function Dashboard() {
 
       <main className="flex-1 pb-24 md:pb-12">
         {/* Header Mobile */}
-        <header className="md:hidden sticky top-0 z-30 bg-[#0a0a0a]/95 backdrop-blur-md border-b border-zinc-900 px-4 py-3.5 flex items-center justify-between">
+        <header className="md:hidden sticky top-0 z-30 bg-[#0a0a0a]/95 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-orange-500" />
             <h1 className="font-extrabold text-sm tracking-[0.2em] uppercase">KYATCH</h1>
           </div>
           <button
+            type="button"
             onClick={logout}
-            className="p-1.5 text-zinc-500 hover:text-white rounded"
+            className="p-1.5 text-zinc-400 hover:text-white rounded cursor-pointer"
             title="Logout"
+            aria-label="Keluar"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -243,7 +247,7 @@ export default function Dashboard() {
 
         <div className="max-w-6xl mx-auto p-4 sm:p-8">
           {/* Editorial Section Header */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-6 border-b border-zinc-900">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 mb-6 border-b border-zinc-800/80">
             <div>
               <p className="font-mono text-[11px] text-orange-500 tracking-widest uppercase mb-1">
                 {TAB_META[activeTab]?.code}
@@ -252,7 +256,7 @@ export default function Dashboard() {
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
                   {TAB_META[activeTab]?.title}
                 </h2>
-                <span className="font-mono text-xs text-zinc-500">
+                <span className="font-mono text-xs text-zinc-400">
                   [{filteredShows.length}]
                 </span>
               </div>
@@ -262,23 +266,36 @@ export default function Dashboard() {
             <div className="flex items-center gap-2 w-full sm:w-auto">
               {/* Input Cari */}
               <div className="relative flex-1 sm:w-56">
-                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter judul..."
-                  className="w-full bg-[#111111] border border-zinc-800 focus:border-zinc-400 rounded pl-9 pr-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:outline-none transition"
+                  aria-label="Filter judul"
+                  className="w-full bg-[#111111] border border-zinc-800 focus:border-zinc-400 rounded pl-9 pr-8 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none transition"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Hapus pencarian"
+                    title="Hapus pencarian"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-white rounded transition cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               {/* Dropdown Sorting */}
               <div className="relative shrink-0">
-                <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="bg-[#111111] border border-zinc-800 focus:border-zinc-400 rounded pl-8 pr-3 py-1.5 font-mono text-[11px] text-zinc-300 focus:outline-none transition cursor-pointer"
+                  aria-label="Urutkan daftar"
+                  className="bg-[#111111] border border-zinc-800 focus:border-zinc-400 rounded pl-8 pr-3 py-1.5 font-mono text-[11px] text-zinc-200 focus:outline-none transition cursor-pointer"
                 >
                   <option value="updated">TERBARU</option>
                   <option value="az">JUDUL A-Z</option>
@@ -291,28 +308,80 @@ export default function Dashboard() {
 
           {/* Grid Koleksi */}
           {loadingData ? (
-            <div className="flex items-center justify-center py-24 text-zinc-500 font-mono text-xs gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
-              <span>MEMUAT ARSIP...</span>
+            <div
+              aria-busy="true"
+              aria-label="Memuat arsip"
+              className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4"
+            >
+              <span className="sr-only">Memuat arsip...</span>
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="bg-[#111111] border border-zinc-800/80 rounded-md overflow-hidden flex sm:flex-col animate-pulse"
+                >
+                  <div className="w-24 sm:w-full sm:aspect-[2/3] bg-zinc-900 shrink-0" />
+                  <div className="p-3 sm:p-3.5 flex-1 min-w-0 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="h-2.5 w-12 bg-zinc-800/90 rounded mb-2" />
+                      <div className="h-4 w-4/5 bg-zinc-800 rounded mb-1.5" />
+                      <div className="h-4 w-1/2 bg-zinc-800/70 rounded" />
+                      <div className="mt-3 pt-2 border-t border-zinc-800/80 flex items-center justify-between">
+                        <div className="h-3 w-8 bg-zinc-800/80 rounded" />
+                        <div className="h-3.5 w-16 bg-zinc-800 rounded" />
+                      </div>
+                    </div>
+                    <div className="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+                      <div className="h-7 w-24 bg-zinc-800/80 rounded" />
+                      <div className="h-7 w-14 bg-zinc-800/60 rounded" />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           ) : filteredShows.length === 0 ? (
-            <div className="border border-zinc-900 bg-[#0e0e0e] rounded-md p-12 text-center">
-              <p className="font-mono text-xs text-zinc-500 uppercase tracking-widest mb-1">
-                // Empty Index
-              </p>
-              <p className="text-zinc-300 text-sm mb-5">
-                Belum ada catatan tontonan pada kategori ini.
-              </p>
-              <button
-                onClick={() => {
-                  setEditingShow(null);
-                  setIsModalOpen(true);
-                }}
-                className="inline-flex items-center gap-2 bg-zinc-100 hover:bg-white text-black font-semibold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Catat Judul Pertama</span>
-              </button>
+            <div className="border border-zinc-800/80 bg-[#0e0e0e] rounded-md p-12 text-center">
+              {isSearching ? (
+                <>
+                  <p className="font-mono text-xs text-zinc-400 uppercase tracking-widest mb-1">
+                    // No Match
+                  </p>
+                  <p className="text-zinc-200 text-sm mb-5">
+                    Tidak ada judul yang cocok dengan{" "}
+                    <span className="font-semibold text-white">
+                      "{searchQuery.trim()}"
+                    </span>
+                    .
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="inline-flex items-center gap-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 font-semibold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                    <span>Reset Pencarian</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="font-mono text-xs text-zinc-400 uppercase tracking-widest mb-1">
+                    // Empty Index
+                  </p>
+                  <p className="text-zinc-200 text-sm mb-5">
+                    Belum ada catatan tontonan pada kategori ini.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingShow(null);
+                      setIsModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 bg-zinc-100 hover:bg-white text-black font-semibold text-xs uppercase tracking-wider px-4 py-2.5 rounded transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Catat Judul Pertama</span>
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4">
